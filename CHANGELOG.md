@@ -11,6 +11,8 @@ each release was verified against is recorded in
 
 ## [Unreleased]
 
+## [1.39.1] 2026-11-29, station kiosks
+
 ### Fixed
 - **Every station kiosk is on the SPECIAL tab, the licence kiosk included.**
   - Supply, cargo, scrap, medical, faction, licence, ship broker and real estate kiosks were missing, along with the food carts.
