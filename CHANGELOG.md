@@ -11,6 +11,11 @@ each release was verified against is recorded in
 
 ## [Unreleased]
 
+### Fixed
+- **Every station kiosk is on the SPECIAL tab, the licence kiosk included.**
+  - Supply, cargo, scrap, medical, faction, licence, ship broker and real estate kiosks were missing, along with the food carts.
+  - The game declares each one locked, and Ostraplan read that as a locked door's state. The embassy and transit kiosks were unaffected. Thanks to Joth.
+
 ## [1.39.0] 2026-11-26, search exclusions
 
 ### Added

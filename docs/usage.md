@@ -113,6 +113,12 @@ furniture, and the running states of things like a reactor or a blast door. The 
 places all of it and none of it has a build job, so short of copying it out of a ship
 template there was previously no way to get one into a design.
 
+Every station vendor is on the tab: supply, cargo, scrap, medical, faction, licence, ship
+broker and real estate kiosks, and the food carts. Most mount on a wall and need floor in
+front of them, so they go where any wall fitting goes. Ostraplan places the kiosk as the
+station does; what it trades, and whether it trades away from its home station, is up to
+the game.
+
 They place, autotile, seal rooms and count towards the rating exactly like anything else,
 and both export routes carry them: a mod spawns the ship whole, and a save write injects
 them the same way it injects any part.

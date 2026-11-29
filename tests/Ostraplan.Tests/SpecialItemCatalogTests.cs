@@ -25,6 +25,36 @@ public class SpecialItemCatalogTests
     }
 
     [SkippableFact]
+    public void SpecialItems_offers_every_station_vendor_even_though_the_game_declares_them_locked()
+    {
+        // Every vendor carries IsLocked as its only form, so the runtime-state filter used to drop all 129 of them
+        // while the unlocked embassy and transit kiosks got through. A player asked for the licence kiosk.
+        var g = TestData.RequireGame();
+        var names = g.Catalog.SpecialItems.Select(p => p.DefName).ToHashSet();
+
+        Assert.Contains("ItmKioskSupplies03", names);        // OKLG Licensed Supply Kiosk, sells salvage licences
+        Assert.Contains("ItmKioskSupplies01", names);        // Supply Kiosk
+        Assert.Contains("ItmKioskCargo01", names);           // Cargo Trade Kiosk
+        Assert.Contains("ItmKioskGovt01", names);            // Faction Supplies Kiosk
+        Assert.Contains("ItmKioskAerostatScrap01", names);   // a vendor without IsKiosk, only IsKioskNPC
+        Assert.Contains("TraderFurnishingsKioskVENC", names);// a cooverlay skin inherits the base's conds
+
+        // Every installed, named, undamaged vendor the data declares is offered, so no kiosk family is left behind.
+        var missing = g.Index.Type("condowners").Keys.Concat(g.Index.Type("cooverlays").Keys)
+            .Select(g.Catalog.Lookup)
+            .OfType<PartDef>()
+            .Where(p => p.StartingConds.Contains("IsKioskNPC") && p.StartingConds.Contains("IsInstalled")
+                        && !p.StartingConds.Contains("IsDamaged") && p.Friendly != p.DefName
+                        && !g.Catalog.ByDefName.ContainsKey(p.DefName) && !names.Contains(p.DefName))
+            .Select(p => p.DefName)
+            .ToList();
+        Assert.Empty(missing);
+
+        // The exception is for vendors only: a locked door is still a state of the door the palette offers.
+        Assert.DoesNotContain("ItmDoor01ClosedOnLocked", names);
+    }
+
+    [SkippableFact]
     public void SpecialItems_is_disjoint_from_the_buildable_palette()
     {
         // The tab exists to add what the build tabs can't reach. Anything already buildable — or registered by

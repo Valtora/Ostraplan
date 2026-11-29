@@ -496,7 +496,8 @@ public sealed class Catalog
     /// <para>
     /// Two kinds of def are deliberately left out. A <b>runtime state</b> of a part the palette already offers
     /// (<see cref="StateOnlyConds"/>: a damaged or patched wall, a switched-off or locked device) is not a design
-    /// choice, it is what happens to a design. And a def the data never named (<c>strNameFriendly</c> absent, so
+    /// choice, it is what happens to a design. A station kiosk is the exception, since the game only ever declares
+    /// one locked (<see cref="IsRuntimeState"/>). And a def the data never named (<c>strNameFriendly</c> absent, so
     /// <see cref="PartDef.Friendly"/> falls back to the internal name) is a dev/test artefact rather than
     /// something a ship is built from.
     /// </para>
@@ -510,6 +511,19 @@ public sealed class Catalog
     /// entry they came from.</summary>
     private static readonly HashSet<string> StateOnlyConds =
         new(StringComparer.Ordinal) { "IsDamaged", "IsPatched", "IsOff", "IsLocked" };
+
+    /// <summary>
+    /// True when <paramref name="p"/> is a runtime state of another part rather than a part in its own right (see
+    /// <see cref="StateOnlyConds"/>).
+    /// <para>One exception: <c>IsLocked</c> on a station vendor (<c>IsKioskNPC</c>). The game declares every kiosk
+    /// locked, so for a vendor the locked def is the only form there is, not a door someone has locked. Without
+    /// this, 129 vendors (every supply, cargo, scrap, medical, faction, broker, real estate and licence kiosk, the
+    /// food carts and the Titan munitions depot) were missing from SPECIAL while the unlocked embassy and transit
+    /// kiosks were in it.</para>
+    /// </summary>
+    private static bool IsRuntimeState(PartDef p) =>
+        p.StartingConds.Any(c => StateOnlyConds.Contains(c)
+                                 && !(c == "IsLocked" && p.StartingConds.Contains("IsKioskNPC")));
 
     /// <summary><c>strProgressStat</c> of the repair jobs that rebuild a broken def into a working one, as opposed
     /// to the undamage jobs that file under the same <c>strJobType</c> and only grind off wear. See
@@ -1356,7 +1370,7 @@ public sealed class Catalog
         // airlock, each door's closed counterpart), so neither shows up twice.
         var specialItems = installedItems
             .Where(p => !byDefName.ContainsKey(p.DefName)
-                        && !p.StartingConds.Any(StateOnlyConds.Contains)
+                        && !IsRuntimeState(p)
                         && p.Friendly != p.DefName)
             .OrderBy(p => p.Friendly, StringComparer.OrdinalIgnoreCase)
             .ToList();

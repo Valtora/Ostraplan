@@ -2960,7 +2960,12 @@ the right answer to *"make this station fitting buildable"* (see
 [SCOPE.md](SCOPE.md#often-the-honest-answer-is-thats-a-mod)). But the **SPECIAL palette
 tab**, added in v0.66.0 five days after issue #12 closed, builds `Catalog.SpecialItems`
 from every `strType: "Item"` condowner carrying `IsInstalled` that has no build job,
-which is precisely this class. Across all eleven templates the remaining recipe-less defs
+which is precisely this class. Runtime states (`IsDamaged`, `IsPatched`, `IsOff`, `IsLocked`)
+are left out, with one exception: a vendor (`IsKioskNPC`) keeps `IsLocked`, because the game
+declares every kiosk locked and a vendor has no unlocked form. Through v1.39.0 that exception
+was missing, and all 129 vendors (supply, cargo, scrap, medical, faction, licence, ship broker
+and real estate kiosks, the food carts and the Titan munitions depot) were absent from the tab
+while the unlocked embassy and transit kiosks were in it. Across all eleven templates the remaining recipe-less defs
 are runtime state variants the powered-state and repair maps already normalise
 (`ItmDoor01ClosedOn`, `ItmAirPump03OnG`, `ItmAlarmO2OnG`, `ItmCooler01On`,
 `ItmVent01Open`), `Compartment`, `SysLootSpawner`, and a short fixture tail
