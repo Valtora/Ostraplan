@@ -11,6 +11,11 @@ each release was verified against is recorded in
 
 ## [Unreleased]
 
+### Added
+- **File ▸ Import ▸ From a ship file (.json) opens a game ship file from anywhere on disk.**
+  - A file shared online, one written by Export ▸ As a ship file, or one from a mod you don't have installed. Before, a ship had to be in the game's data or an enabled mod to be imported.
+  - A file holding several ships asks which one. Thanks to Frission.
+
 ## [1.39.1] 2026-11-29, station kiosks
 
 ### Fixed

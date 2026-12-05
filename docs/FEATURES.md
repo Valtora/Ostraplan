@@ -41,6 +41,7 @@ Connector badges show a powered part's IN and OUT plugs while you place it, so a
 Getting a design into the game runs through one **wizard**: pick a destination, answer only the steps that destination needs, then a **Review** step that tells you exactly what will be written before anything is.
 
 - **Import a template.** Any core or modded ship, as a starting point.
+- **Import a ship file.** A game-format `data/ships` `.json` from anywhere on disk, such as one shared online or written by **Export a ship file**. A file holding several ships asks which one.
 - **Import your ship from a save.** Your live layout, cargo, wiring and condition, straight out of a save game. Your **station apartment** too: the game keeps one as an ordinary ship record, and Ostraplan finds it the way the game registers it, which is not the list your vessels are in.
 - **Edit your live ship.** Import it, redesign, and write it back into a **copy** of the save with crew, cargo and position preserved, and its in-game identity along with it. Any design will do, not only one imported from that ship: point a stock template at a ship in a save and it replaces the layout wholesale.
 - **Export as a mod.** A spawnable local mod in the game's own `data/ships` shape, with rooms and rating precomputed. Give it a way into the game (broker kiosk, station Special Offer, Shipbreaker starting ship, or salvage scattered through the derelict fields); at least one route is required, so an export can never produce a ship nothing will ever spawn.

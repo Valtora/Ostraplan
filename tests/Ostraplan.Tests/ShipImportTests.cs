@@ -91,6 +91,42 @@ public class ShipImportTests(ITestOutputHelper output)
         Assert.Equal(Normalize(doc), Normalize(back.Doc));
     }
 
+    /// <summary>File ▸ Import ▸ From a ship file: a game ship file holding several ships lists them all, and the one
+    /// the user picks is the one imported, not the largest that the template browser takes.</summary>
+    [SkippableFact]
+    public void A_ship_file_with_several_ships_imports_the_one_picked()
+    {
+        var g = TestData.RequireGame();
+        if (!g.Catalog.ByDefName.ContainsKey("ItmWall1x1")) return;
+        var specs = RoomCertifier.LoadSpecs(g.Index);
+
+        ExportedShip Walls(string name, int count)
+        {
+            var doc = new ShipDocument(g.Catalog);
+            for (var x = 0; x < count; x++)
+                new PlaceCommand(new Placement { DefName = "ItmWall1x1", X = x, Y = 0 }).Do(doc);
+            return ShipExport.Build(doc, g.Catalog, specs, name).Ship;
+        }
+
+        var path = Path.Combine(Path.GetTempPath(), $"ostraplan-shipfile-{System.Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, ShipExport.Serialize([Walls("Small", 2), Walls("Big", 5)]));
+
+            Assert.Equal(["Small", "Big"], TemplateImport.ShipsInFile(path).Select(s => s.Name));
+            Assert.Equal(2, TemplateImport.LoadFile(path, g.Catalog, shipName: "Small").PartCount);
+            Assert.Equal(5, TemplateImport.LoadFile(path, g.Catalog).PartCount);
+            Assert.Throws<InvalidDataException>(() => TemplateImport.LoadFile(path, g.Catalog, shipName: "Nope"));
+
+            File.WriteAllText(path, "{\"strName\": \"not a ship\"}");
+            Assert.Throws<InvalidDataException>(() => TemplateImport.ShipsInFile(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     /// <summary>Placements as (def, x−minX, y−minY, rot), sorted — translation-invariant identity.</summary>
     private static List<(string, int, int, int)> Normalize(ShipDocument doc)
     {

@@ -12,6 +12,10 @@ public sealed record ShipFileEntry(string Name, string Origin, string Path, Docu
     public string OriginLabel => Kind == DocumentKind.Residence ? $"{Origin}  ·  residence" : Origin;
 }
 
+/// <summary>One ship inside a ship file picked off disk: its <c>strName</c>, how many items it carries, and whether
+/// its designation makes it a station residence. See <see cref="TemplateImport.ShipsInFile"/>.</summary>
+public sealed record ShipFileShip(string Name, int ItemCount, DocumentKind Kind);
+
 /// <summary>A def an import couldn't resolve (its geometry isn't in the loaded data) and how
 /// many tiles it dropped — surfaced so the user can enable the right mod and re-import.</summary>
 public sealed record SkippedDef(string DefName, int Count);
@@ -167,17 +171,38 @@ public static class TemplateImport
         }
     }
 
-    /// <summary>Parse a ship file and import its ship (the largest, for multi-ship batch files).</summary>
-    public static ImportResult LoadFile(string path, Catalog catalog, ImportOptions? options = null)
+    /// <summary>
+    /// The ships in a <c>data/ships</c> file the user picked off disk, in file order, for File ▸ Import ▸ From a ship
+    /// file. A game ship file is an array and may hold several ships, so the caller asks which one when there is more
+    /// than one. Throws <see cref="InvalidDataException"/> with the parser's reason when the file holds no ship.
+    /// </summary>
+    public static IReadOnlyList<ShipFileShip> ShipsInFile(string path)
+    {
+        var ships = ShipTemplate.ParseFileChecked(File.ReadAllText(path), out var failure);
+        if (ships.Count == 0)
+            throw new InvalidDataException($"'{Path.GetFileName(path)}' contains no ship.\n\n{failure}");
+        return [.. ships.Select(s => new ShipFileShip(s.Name, s.Items.Count,
+            DocumentKindGuess.FromDesignation(s.Designation)))];
+    }
+
+    /// <summary>Parse a ship file and import one of its ships: the one whose <c>strName</c> is
+    /// <paramref name="shipName"/>, or the largest when that is null (the template browser's choice for multi-ship
+    /// batch files).</summary>
+    public static ImportResult LoadFile(string path, Catalog catalog, ImportOptions? options = null, string? shipName = null)
     {
         var text = File.ReadAllText(path);
         var ships = ShipTemplate.ParseFileChecked(text, out var failure);
-        var tmpl = ships.OrderByDescending(s => s.Items.Count).FirstOrDefault()
-            ?? throw new InvalidDataException($"'{Path.GetFileName(path)}' contains no ship.\n\n{failure}");
+        var tmpl = (shipName is null
+                       ? ships.OrderByDescending(s => s.Items.Count).FirstOrDefault()
+                       : ships.FirstOrDefault(s => s.Name == shipName))
+            ?? throw new InvalidDataException(shipName is null || ships.Count == 0
+                ? $"'{Path.GetFileName(path)}' contains no ship.\n\n{failure}"
+                : $"'{Path.GetFileName(path)}' has no ship named '{shipName}'.");
         // the raw-JSON parse only feeds container contents — skip it when they aren't wanted (the retrofit
         // picker's layout-only read is a hot path, and a real save ship is megabytes of JSON)
         var wantCargo = (options ?? ImportOptions.Everything).ContainerContents;
-        return Build(tmpl, catalog, retainOrigin: false, options, wantCargo ? ShipJson.Largest(text) : null);
+        var node = !wantCargo ? null : shipName is null ? ShipJson.Largest(text) : ShipJson.Named(text, shipName);
+        return Build(tmpl, catalog, retainOrigin: false, options, node);
     }
 
     /// <summary>Build an editable document from a parsed template. Placed parts carry no save identity — for the

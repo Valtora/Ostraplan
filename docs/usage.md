@@ -1025,6 +1025,11 @@ Everything below is under **File ▸ Import** / the **Export** button.
 
 - **Import a template:** browse core and modded `data/ships` and start from an
   existing hull (a Vagabond, say). No in-game identity, wear or damage.
+- **From a ship file (.json):** pick a game-format `data/ships` file anywhere on disk,
+  such as one shared online, one written by **Export ▸ As a ship file**, or one from a mod
+  you don't have installed. A file holding several ships lists them and asks which one.
+  It comes in exactly as a template does, with no in-game identity, wear or damage. Parts
+  from mods you haven't enabled are left out and named in the import report.
 - **From a ship or apartment in a save (layout only):** pick a save, then pick
   **anything you own in it** — every vessel and every station apartment, in one list,
   each row tagged with which it is. The layout comes across as a pristine design.
@@ -1033,7 +1038,7 @@ Everything below is under **File ▸ Import** / the **Export** button.
 - **Your ship, for editing:** the same ship with its in-game identity and per-part
   condition intact, so **Update Ship in Save…** can write the redesign back onto it.
 
-**What comes in besides the structure.** The first two ask, and remember the answer:
+**What comes in besides the structure.** The first three ask, and remember the answer:
 
 | | |
 |---|---|
@@ -1049,7 +1054,7 @@ All three default to **on**. Crew are never imported.
   write-back re-reads them from the ship it is about to write over and does not revert a
   locker you have rearranged in game since. Edit a container yourself and it becomes the
   design's, and nothing overwrites it after that.
-- **On the other two routes the contents become the design's own** straight away.
+- **On the other three routes the contents become the design's own** straight away.
 - Either way they are stored in the `.oplan` and travel through **Export**.
 - **Deck items are cargo, not structure.** A tool or a piece of scrap lying on the floor
   comes in as a loose object: it renders and travels with the ship but takes no part in
@@ -1423,6 +1428,8 @@ The one action that lists both together is **Import ▸ "From a ship or apartmen
 (layout only)"**, which writes nothing to your save and so has no wrong row to land on.
 Your apartments appear there beside your ships, tagged, which is the quickest way to use
 one you already own as a starting point for another.
+**Import ▸ From a ship file (.json)** takes either too, since it opens whatever the file
+holds; a residence in it is tagged in the list and comes in as an apartment.
 
 The apartment template list is the eleven residences a Real Estate broker sells, read from
 the game's own broker data, so a mod that adds one shows up there too.

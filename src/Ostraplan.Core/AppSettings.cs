@@ -207,6 +207,8 @@ public sealed class AppSettings
     /// <see cref="ImportLooseItems"/> since #65 — a spawner is an editor object that stands for cargo rather than
     /// cargo itself, and the two used to ride on one checkbox.</summary>
     [JsonPropertyName("importSpawners")] public bool ImportSpawners { get; set; } = true;
+    /// <summary>Import ▸ From a ship file: the folder the last ship file was picked from, where the next pick opens.</summary>
+    [JsonPropertyName("lastShipFileImportDir")] public string? LastShipFileImportDir { get; set; }
     /// <summary>Spawners view: draw loot spawners on the plan at all. On by default. Off is for editing the ship
     /// itself without the editor objects in the way, which is what #68 asked for first.</summary>
     [JsonPropertyName("showSpawners")] public bool ShowSpawners { get; set; } = true;

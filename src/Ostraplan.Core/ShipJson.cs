@@ -15,17 +15,20 @@ internal static class ShipJson
     /// them, and this must pick the same one <see cref="ShipTemplate"/> parsing does. Null when nothing parses.
     /// Parsed with the same relaxations as <see cref="ShipTemplate.ParseFileChecked"/> (trailing commas, comments),
     /// or a hand-edited modded ship would import its structure while its cargo dropped with no explanation.</summary>
-    public static JsonNode? Largest(string text)
+    public static JsonNode? Largest(string text) => Largest(ParseRelaxed(text));
+
+    /// <summary>Parse a ship file's text, or null when it is not JSON (the template parser reports that failure).</summary>
+    private static JsonNode? ParseRelaxed(string text)
     {
         try
         {
-            return Largest(JsonNode.Parse(text, documentOptions: new System.Text.Json.JsonDocumentOptions
+            return JsonNode.Parse(text, documentOptions: new System.Text.Json.JsonDocumentOptions
             {
                 AllowTrailingCommas = true,
                 CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
-            }));
+            });
         }
-        catch (System.Text.Json.JsonException) { return null; }   // the template parser reports the failure
+        catch (System.Text.Json.JsonException) { return null; }
     }
 
     /// <inheritdoc cref="Largest(string)"/>
@@ -38,6 +41,19 @@ internal static class ShipJson
         JsonObject obj when IsShip(obj) => obj,
         _ => null,
     };
+
+    /// <summary>The ship object whose <c>strName</c> is <paramref name="name"/> in a ship file's text, the first if
+    /// two share it, as <see cref="TemplateImport.LoadFile"/> picks the parsed one. Null when nothing matches.</summary>
+    public static JsonNode? Named(string text, string name)
+    {
+        IEnumerable<JsonObject> candidates = ParseRelaxed(text) switch
+        {
+            JsonArray arr => arr.OfType<JsonObject>(),
+            JsonObject obj => [obj],
+            _ => [],
+        };
+        return candidates.FirstOrDefault(o => IsShip(o) && Str(o, "strName") == name);
+    }
 
     private static bool IsShip(JsonObject o) => o["nCols"] is not null && o["aItems"] is JsonArray;
 

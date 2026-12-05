@@ -7011,6 +7011,7 @@ public partial class MainWindow : Window
         var import = new MenuItem { Header = "Import" };
         import.Items.Add(MenuAction("From ship template…", () => ImportTemplate(DocumentKind.Ship)));
         import.Items.Add(MenuAction("From apartment template…", () => ImportTemplate(DocumentKind.Residence)));
+        import.Items.Add(MenuAction("From a ship file (.json)…", ImportShipFile));
         // Named for what it lists, because the complaint about the old wording was that nobody could tell it
         // reached anything but the ship you were standing on.
         import.Items.Add(MenuAction("From a ship or apartment in a save (layout only)…", ImportSave));
@@ -7819,6 +7820,77 @@ public partial class MainWindow : Window
 
         InstallImportedDocument(result, options: options);
         AuditLog.Add($"Imported {noun} template \"{result.ShipName}\".");
+    }
+
+    /// <summary>Import a ship from a game-format <c>data/ships</c> <c>.json</c> anywhere on disk: one shared online, one
+    /// written by Export ▸ As a ship file, or one taken out of a mod that isn't installed. Asks which ship when the file
+    /// holds several, then imports it exactly as a template is imported.</summary>
+    private async void ImportShipFile()
+    {
+        if (_catalog is null) return;
+
+        var dlg = new OpenFileDialog
+        {
+            Title = "Import a ship file",
+            Filter = "Ostranauts ship file (*.json)|*.json|All files (*.*)|*.*",
+        };
+        if (_settings.LastShipFileImportDir is { } dir && Directory.Exists(dir)) dlg.InitialDirectory = dir;
+        if (dlg.ShowDialog(this) != true) return;
+        var path = dlg.FileName;
+        _settings.LastShipFileImportDir = Path.GetDirectoryName(path);
+        _settings.Save();
+
+        IReadOnlyList<ShipFileShip> ships;
+        try
+        {
+            ships = TemplateImport.ShipsInFile(path);
+        }
+        catch (Exception ex)
+        {
+            Dlg.Show(this, "Import failed:\n\n" + ex.Message, "Import", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        var chosen = ships[0];
+        if (ships.Count > 1)
+        {
+            // The template browser's list, one row per ship in the file: a game ship file is an array and a mod's
+            // fleet usually shares one.
+            var rows = ships.Select(s => new ShipFileEntry(s.Name, $"{s.ItemCount} items", path, s.Kind)).ToList();
+            var picker = new TemplateBrowserDialog(rows)
+            {
+                Title = $"Import which ship from {Path.GetFileName(path)}?", Owner = this,
+            };
+            if (picker.ShowDialog() != true || picker.Selected is not { } entry) return;
+            chosen = ships.First(s => s.Name == entry.Name);
+        }
+
+        var noun = chosen.Kind == DocumentKind.Residence ? "apartment" : "ship";
+        var shown = chosen.Name.Length > 0 ? chosen.Name : Path.GetFileNameWithoutExtension(path);
+        if (AskImportOptions($"Import the {noun} “{shown}”?",
+                $"From {Path.GetFileName(path)}. It arrives as a clean design with no identity, wear or damage.")
+            is not { } options)
+            return;
+
+        var (catalog, name) = (_catalog, chosen.Name);
+        ImportResult result;
+        Mouse.OverrideCursor = Cursors.Wait;
+        try
+        {
+            result = await Ui.OffThread(() => TemplateImport.LoadFile(path, catalog, options, name));
+        }
+        catch (Exception ex)
+        {
+            Dlg.Show(this, "Import failed:\n\n" + ex.Message, "Import", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+        }
+
+        InstallImportedDocument(result, options: options);
+        AuditLog.Add($"Imported {noun} \"{result.ShipName}\" from ship file \"{path}\".");
     }
 
     /// <summary>Swap an imported ship in as the active document (no file path — Save prompts Save As). The
