@@ -11,6 +11,8 @@ each release was verified against is recorded in
 
 ## [Unreleased]
 
+## [1.40.0] 2026-12-05, ship file import
+
 ### Added
 - **File ▸ Import ▸ From a ship file (.json) opens a game ship file from anywhere on disk.**
   - A file shared online, one written by Export ▸ As a ship file, or one from a mod you don't have installed. Before, a ship had to be in the game's data or an enabled mod to be imported.
