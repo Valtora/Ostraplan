@@ -11,6 +11,8 @@ each release was verified against is recorded in
 
 ## [Unreleased]
 
+## [1.40.1] 2026-12-14, container tooltips
+
 ### Fixed
 - **Items in a granted or save-edited ship's containers show their tooltip.**
   - Before, nothing inside a rack, a locker or a bag showed one in game until it was picked up and put down again.
