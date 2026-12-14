@@ -18,7 +18,8 @@ public class PlanLayerTests
         .Wall("Wall")
         .Door("Door")
         .Conduit("Conduit")
-        .Fixture("Bed")
+        // Installed structure, as every real fixture is: the IsInstalled cond is what keeps it off Loose items.
+        .Part("Bed", tileConds: ["IsFixture", "IsObstruction"], startingConds: ["IsInstalled"], category: "FURN")
         .Part("Widget", category: "FIXT")
         .Build();
 
@@ -32,6 +33,9 @@ public class PlanLayerTests
         Assert.Equal(PlanLayer.Conduits, LayerView.Of(cat, Fixtures.P("Conduit", 0, 0)));
         Assert.Equal(PlanLayer.Fixtures, LayerView.Of(cat, Fixtures.P("Bed", 0, 0)));
         Assert.Equal(PlanLayer.Loose, LayerView.Of(new LooseObject { DefName = "Widget", X = 0, Y = 0 }));
+        // A ship opened from a save keeps what lies on its deck as placements, so the write-back can carry each
+        // one's strID. Those are loose items all the same, and follow that eye rather than the Fixtures one.
+        Assert.Equal(PlanLayer.Loose, LayerView.Of(cat, Fixtures.P("Widget", 0, 0)));
         Assert.Equal(PlanLayer.Spawners, LayerView.Of(new LooseObject { DefName = "SysLootSpawner", X = 0, Y = 0, Spawner = new SpawnerSettings() }));
     }
 

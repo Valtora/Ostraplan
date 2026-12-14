@@ -106,8 +106,19 @@ public sealed class LayerView
         _ => layer.ToString(),
     };
 
-    /// <summary>The layer an installed part belongs to, from its render layer.</summary>
-    public static PlanLayer Of(Catalog catalog, Placement p) => Of(catalog, catalog.Lookup(p.DefName));
+    /// <summary>
+    /// The layer a placement belongs to: its render layer when it is installed structure, Loose items when it is
+    /// not. A ship opened from a save for editing keeps the items lying on its deck as placements, so the write-back
+    /// can carry each one's strID (see <see cref="TemplateImport"/>), and judged by render layer alone every one of
+    /// them followed the Fixtures eye rather than its own. The test is the one the import draws the line with:
+    /// installed structure carries <c>IsInstalled</c>, a loose item does not.
+    /// </summary>
+    public static PlanLayer Of(Catalog catalog, Placement p)
+    {
+        var part = catalog.Lookup(p.DefName);
+        var layer = Of(catalog, part);
+        return layer == PlanLayer.Fixtures && part is not null && !part.StartingConds.Contains("IsInstalled") ? PlanLayer.Loose : layer;
+    }
 
     /// <summary>The layer a part lands on when it is installed, from its render layer.</summary>
     public static PlanLayer Of(Catalog catalog, PartDef? part) => catalog.RenderLayer(part) switch

@@ -283,6 +283,9 @@ switches:
   eyedropper all act on what is underneath. Lock **Walls & doors** and the floor under an
   airlock is one click away, with the airlock still in view.
 
+A ship opened from a save for editing keeps what lies on its deck as parts, so the save can
+be written back item by item. The panel still puts those items on **Loose items**.
+
 Hidden or locked, a layer is out of reach of every pick, so nothing you cannot see or click
 can be selected or deleted by accident; whatever was selected on it is dropped from the
 selection when you switch it off. Neither changes the design. The placement law still sees
