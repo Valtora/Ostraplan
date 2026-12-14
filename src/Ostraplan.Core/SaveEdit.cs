@@ -237,11 +237,14 @@ public static class SaveEdit
         // stack's members alike: a stack the user topped up holds ORIGINAL members plus authored ones, and skipping
         // the descent left the authored half out of the save entirely. Returns the strIDs emitted at this level, so
         // a stack head can list its members (see SetStackMembers).
-        List<string> EmitCargo(IReadOnlyList<CargoItem> nodes, string parentId, double px, double py)
+        // inContainer says whether an unslotted item at this level sits in a container grid, for its placement
+        // cond (see ExportedCondOwnerSave.PlaceCond).
+        List<string> EmitCargo(IReadOnlyList<CargoItem> nodes, string parentId, double px, double py, bool inContainer = true)
         {
             var emitted = new List<string>(nodes.Count);
             foreach (var c in nodes)
             {
+                var childrenInContainer = !c.IsStack || (!c.Slotted && inContainer);
                 if (c.Authored)
                 {
                     var cid = Guid.NewGuid().ToString();
@@ -265,8 +268,10 @@ public static class SaveEdit
                     // compSlots.SlotItem(co.jCOS.strSlotName, co), and SlotItem returns false outright on a null
                     // name. strSlotParentID alone is not enough: without this the item never attaches to its host.
                     if (c.Slotted && c.SlotName is { Length: > 0 } cslot) cco["strSlotName"] = cslot;
+                    AddPlaceCond(cco, c.Slotted, inContainer);
                     outCOs.Add(cco);
-                    SetStackMembers(cco, c, EmitCargo(c.Children, cid, px, py));   // stack members / nested authored contents
+                    // stack members / nested authored contents
+                    SetStackMembers(cco, c, EmitCargo(c.Children, cid, px, py, childrenInContainer));
                     emitted.Add(cid);
                 }
                 else if (outItemsById.TryGetValue(c.StrID, out var orig))
@@ -286,7 +291,7 @@ public static class SaveEdit
                         if (origCo is null || Int(origCo, "inventoryX") != c.GridX) co["inventoryX"] = c.GridX;
                         if (origCo is null || Int(origCo, "inventoryY") != c.GridY) co["inventoryY"] = c.GridY;
                     }
-                    var childIds = EmitCargo(c.Children, c.StrID, Dbl(orig, "fX"), Dbl(orig, "fY"));
+                    var childIds = EmitCargo(c.Children, c.StrID, Dbl(orig, "fX"), Dbl(orig, "fY"), childrenInContainer);
                     // The save's own aStack is only right while the stack is untouched. Rewriting it from the
                     // members that actually survived is what makes a top-up and a part-removal both land, and it
                     // clears ids the drop set has already taken out of aItems.
@@ -340,7 +345,9 @@ public static class SaveEdit
                         };
                         if (GpmSettings(catalog, modDef) is { } modGpm) modItem["aGPMSettings"] = modGpm;
                         outItems.Add(modItem);
-                        outCOs.Add(SynthesizeCo(modDef, modId, catalog, ctx.Source.RegId, ctx.Epoch));
+                        var modCo = SynthesizeCo(modDef, modId, catalog, ctx.Source.RegId, ctx.Epoch);
+                        AddPlaceCond(modCo, slotted: false, inContainer: true);
+                        outCOs.Add(modCo);
                     }
             }
             else   // Kept or Moved: the container item is already in outItems (verbatim / repositioned)
@@ -1458,9 +1465,20 @@ public static class SaveEdit
             var co = SynthesizeCo(c.DefName, id, catalog, regId, epoch);
             if (c.GridX != 0 || c.GridY != 0) { co["inventoryX"] = c.GridX; co["inventoryY"] = c.GridY; }
             if (c.Slotted && c.SlotName is { Length: > 0 } slot) co["strSlotName"] = slot;
+            // An intrinsic child is a container, never a stack, so whatever it does not slot sits in a grid.
+            AddPlaceCond(co, c.Slotted, inContainer: true);
             outCOs.Add(co);
             foreach (var grandchild in c.Children) Emit(grandchild, id);   // a pocket could carry its own
         }
+    }
+
+    /// <summary>Add the cond saying where a contained item sits (see
+    /// <see cref="ExportedCondOwnerSave.PlaceCond"/>, which says why a save-loaded item cannot gain it itself).</summary>
+    internal static void AddPlaceCond(JsonObject co, bool slotted, bool inContainer)
+    {
+        if (ExportedCondOwnerSave.PlaceCond(slotted, inContainer) is not { } cond) return;
+        if (co["aConds"] is not JsonArray conds) co["aConds"] = conds = new JsonArray();
+        conds.Add(cond);
     }
 
     /// <summary>
@@ -1511,6 +1529,21 @@ public static class SaveEdit
         // loads with no Power ticker and can never draw power (a save loads tickers from the CO, not the def).
         if (part is not null) BakeTickers(co, part, epoch, catalog, onlyPower: false);
         return co;
+    }
+
+    /// <summary>
+    /// Bring a template-shaped CO (<see cref="ExportedCondOwnerSave"/>) up to what <see cref="SynthesizeCo"/>
+    /// writes, for a record that is going into a save: the update stamp, the registration, the friendly name and
+    /// the def's tickers. Only what is missing is added, so the conds, the stack and the slot it already carries
+    /// stand.
+    /// </summary>
+    internal static void CompleteCo(JsonObject co, string def, Catalog catalog, string regId, double epoch)
+    {
+        var part = catalog.Lookup(def);
+        co["fLastICOUpdate"] ??= epoch;
+        co["strRegIDLast"] ??= regId;
+        if (co["strFriendlyName"] is null && part?.Friendly is { Length: > 0 } friendly) co["strFriendlyName"] = friendly;
+        if (part is not null) BakeTickers(co, part, epoch, catalog, onlyPower: false);
     }
 
     /// <summary>

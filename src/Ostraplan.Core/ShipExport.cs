@@ -223,8 +223,10 @@ public static class ShipExport
         // orphaned the members and collapsed the stack). The marker is a StatDamage=0 override (Amount 0 =
         // undamaged): real, benign, and a non-null array (the exact gate SpawnItems tests). Recurses so nested
         // containers and stacks come through; loose cargo parents by strParentID, equipped gear by strSlotParentID.
-        // Returns the emitted item's fresh strID so a parent stack head can collect its members.
-        string EmitContained(CargoItem c, string parentStrID, double fx, double fy)
+        // Returns the emitted item's fresh strID so a parent stack head can collect its members. inContainer says
+        // whether an unslotted item here sits in a container grid, which is what decides its placement cond (see
+        // ExportedCondOwnerSave.PlaceCond): true everywhere but a stack member whose head is slotted.
+        string EmitContained(CargoItem c, string parentStrID, double fx, double fy, bool inContainer)
         {
             var cid = Guid.NewGuid().ToString();
             var item = new ExportedItem
@@ -238,9 +240,11 @@ public static class ShipExport
             if (c.CustomName is { } cargoName) item.AGPMSettings = [RenameGpm(cargoName)];
             items.Add(item);
 
-            var childIds = c.Children.Select(child => EmitContained(child, cid, fx, fy)).ToList();
+            // A stack's members share their head's place; anything else this item holds is in its grid or a slot.
+            var childrenInContainer = !c.IsStack || (!c.Slotted && inContainer);
+            var childIds = c.Children.Select(child => EmitContained(child, cid, fx, fy, childrenInContainer)).ToList();
 
-            var cargoCo = ExportedCondOwnerSave.For(c.DefName, cid, catalog);
+            var cargoCo = ExportedCondOwnerSave.For(c.DefName, cid, catalog).Placed(c.Slotted, inContainer);
             cargoCo.InventoryX = c.GridX;
             cargoCo.InventoryY = c.GridY;
             // What the game re-slots a slotted item by on load: Ship.SpawnItems passes this to
@@ -255,7 +259,7 @@ public static class ShipExport
 
         void EmitCargo(IReadOnlyList<CargoItem> nodes, string parentStrID, double fx, double fy)
         {
-            foreach (var c in nodes) EmitContained(c, parentStrID, fx, fy);
+            foreach (var c in nodes) EmitContained(c, parentStrID, fx, fy, inContainer: true);
         }
 
         // aItems is emitted in document order, which is the order the parts were laid down. It used to be
@@ -382,7 +386,7 @@ public static class ShipExport
                         StrName = modDef, FX = fx, FY = fy, FRotation = 0, StrID = modId,
                         StrParentID = strID, ACondOverrides = PristineMarker, BForceLoad = true,
                     });
-                    cos.Add(ExportedCondOwnerSave.For(modDef, modId, catalog));
+                    cos.Add(ExportedCondOwnerSave.For(modDef, modId, catalog).Placed(slotted: false, inContainer: true));
                 }
             }
         }
@@ -1276,6 +1280,34 @@ public sealed class ExportedCondOwnerSave
             StrCondID = def + strID,
             AConds = [.. (part?.SavedConds ?? ["DEFAULT"]).Concat(part?.BehaviourConds ?? [])],
         };
+    }
+
+    /// <summary>The cond an item in a container grid carries, as the game's own writer emits it.</summary>
+    public const string InContainerCond = "IsInContainer=1.0x1";
+
+    /// <summary>The cond an item in a paper-doll slot carries, as the game's own writer emits it.</summary>
+    public const string SlottedCond = "IsSlotted=1.0x1";
+
+    /// <summary>
+    /// The cond saying where a contained item sits, or null for one that sits nowhere in particular (a stack member
+    /// whose head is slotted, or a deck stack's members).
+    ///
+    /// <para>The game cannot add these for itself on a load. <c>CondOwner.SetData</c> freezes a CO's conds the moment
+    /// it has save data, and they stay frozen until <c>Ship.PostGameLoad</c>; <c>Ship.SpawnItems</c> places every
+    /// child in between, so <c>Container.SetIsInContainer</c> and <c>Slots.SlotItem</c> both reach an
+    /// <c>AddCondAmount</c> that returns on its first line. A real save carries them in <c>aConds</c> beside
+    /// <c>DEFAULT</c>, which only ever expands to the def's starting conds. Without <c>IsInContainer</c> the
+    /// inventory's tooltip is cleared on every frame (<c>GUIPaperDollManager</c>), until the item is picked up and
+    /// put down again on an unfrozen CO (#83).</para>
+    /// </summary>
+    public static string? PlaceCond(bool slotted, bool inContainer) =>
+        slotted ? SlottedCond : inContainer ? InContainerCond : null;
+
+    /// <summary>This CO with its <see cref="PlaceCond"/> added, when it has one.</summary>
+    public ExportedCondOwnerSave Placed(bool slotted, bool inContainer)
+    {
+        if (PlaceCond(slotted, inContainer) is { } cond) AConds = [.. AConds, cond];
+        return this;
     }
 }
 

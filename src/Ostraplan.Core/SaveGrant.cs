@@ -370,9 +370,13 @@ public static class SaveGrant
         var cos = ship["aCOs"] as JsonArray;
         if (cos is null) ship["aCOs"] = cos = new JsonArray();
 
-        var haveCo = new HashSet<string>(StringComparer.Ordinal);
+        // The COs ShipExport baked (contained cargo, stack heads, a filled deck container) are template-shaped:
+        // they leave out the fields a save's own writer always carries. Completed here rather than in ShipExport,
+        // because a template has no epoch or registration to stamp them with.
+        var bakedCo = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
         foreach (var co in cos)
-            if (Str(co, "strID") is { } id) haveCo.Add(id);
+            if (co is JsonObject baked && Str(baked, "strID") is { } id) bakedCo[id] = baked;
+        var haveCo = new HashSet<string>(bakedCo.Keys, StringComparer.Ordinal);
 
         var synthesized = new List<(JsonObject Co, PartDef Part, JsonObject Item)>();
         // Synthesizing a CO is also what stops the game spawning an item's own pockets, so anything that carries
@@ -390,6 +394,11 @@ public static class SaveGrant
             // that arrived with a baked CO (a stack head, or a deck container the design filled) still needs its
             // panel settings, and a save load rebuilds neither from the def.
             MergeGpm(obj, catalog, defName);
+            if (bakedCo.TryGetValue(id, out var existing))
+            {
+                SaveEdit.CompleteCo(existing, defName, catalog, regId, epoch);
+                continue;
+            }
             if (haveCo.Contains(id)) continue;
             var co = SaveEdit.SynthesizeCo(defName, id, catalog, regId, epoch);
             cos.Add(co);

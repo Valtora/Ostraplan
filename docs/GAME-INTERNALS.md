@@ -2469,6 +2469,7 @@ for a freshly-built item, so the shape a writer must produce is small:
 | `strID`, `strCODef`, `bAlive`, `strCondID`, `strIdleAnim` | always | required |
 | `strRegIDLast`, `strFriendlyName` | always | required |
 | `aConds` | every live cond, collapsing to `DEFAULT` only when the set matches the def exactly | see §3 |
+| `IsInContainer=1.0x1` / `IsSlotted=1.0x1` in `aConds` | on an item in a container grid / in a slot, beside `DEFAULT` | required (see below) |
 | `aCondRules` | the CO's rules; an **empty array is omitted by the writer**, so an absent field means "none" and is not evidence of who wrote it | `["DEFAULT"]` |
 | `inventoryX` / `inventoryY` | always, including `0` | omit == 0 |
 | `aTickers` | when any | must be baked (§17) |
@@ -2484,8 +2485,21 @@ for a freshly-built item, so the shape a writer must produce is small:
 by `ApplyAModes`, from a save load or from an interaction granting an attack mode at
 runtime. A weapon spawned from its def has none.
 
+**A contained item's placement conds have to be written, because the game cannot add them on a
+load.** *Verified against game `1.1.0.8`.* `CondOwner.SetData` sets `bFreezeConds` the moment it
+has save data, and only `Ship.PostGameLoad` clears it. `Ship.SpawnItems` places every child in
+between: `Container.AddCOSimple` → `SetIsInContainer` and `Slots.SlotItem` both end in an
+`AddCondAmount` that returns on its first line while the conds are frozen. A real save carries the
+conds explicitly (`DEFAULT` only ever expands to the def's starting conds), and an item without
+`IsInContainer` loses its inventory tooltip, which `GUIPaperDollManager` clears on every frame
+until the item is picked up and put down on an unfrozen CO (#83). A stack member carries it too
+when its head sits in a grid; a deck stack's members carry neither. `IsCarried` is the third
+cond of the family, for anything under a person, and never arises in a ship Ostraplan writes.
+
 > **Ported in Ostraplan:** `SaveEdit.SynthesizeCo` + the item writers in `SaveEdit` /
-> `SaveGrant` produce this shape. The fields marked "omit" above are omitted deliberately —
+> `SaveGrant` produce this shape, and `ExportedCondOwnerSave.PlaceCond` decides the placement
+> cond for every contained item they and `ShipExport` write. A grant completes the template-shaped
+> COs `ShipExport` bakes with `SaveEdit.CompleteCo`. The fields marked "omit" above are omitted deliberately —
 > each is either never read back, or deserialises to the same value the game wrote.
 
 ### An item's `aCondOverrides` is the SHALLOW channel, and a full load throws it away

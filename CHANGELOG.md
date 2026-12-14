@@ -11,6 +11,11 @@ each release was verified against is recorded in
 
 ## [Unreleased]
 
+### Fixed
+- **Items in a granted or save-edited ship's containers show their tooltip.**
+  - Before, nothing inside a rack, a locker or a bag showed one in game until it was picked up and put down again.
+  - The game cannot mark an item as stored while it loads, so Ostraplan now writes that in itself, at every depth. Thanks to xAbsim.
+
 ## [1.40.0] 2026-12-05, ship file import
 
 ### Added

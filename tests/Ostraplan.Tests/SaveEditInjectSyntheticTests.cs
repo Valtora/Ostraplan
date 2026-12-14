@@ -411,6 +411,17 @@ public class SaveEditInjectSyntheticTests
             .Select(p => (string?)cos.Single(c => (string)c["strID"]! == (string)p["strID"]!)["strSlotName"])
             .ToList();
         Assert.Equal(new[] { "hipL", "hipR" }, names.Order().ToArray());
+
+        // And each says where it sits, which a save-loaded item cannot work out for itself (#83): the garment is in
+        // the box's grid, each pocket is in a slot.
+        string[] CondsOf(JsonObject item) => [.. ((JsonArray)cos.Single(c => (string)c["strID"]! == (string)item["strID"]!)["aConds"]!)
+            .Select(n => (string)n!)];
+        Assert.Contains(ExportedCondOwnerSave.InContainerCond, CondsOf(garment));
+        Assert.All(pockets, p =>
+        {
+            Assert.Contains(ExportedCondOwnerSave.SlottedCond, CondsOf(p));
+            Assert.DoesNotContain(ExportedCondOwnerSave.InContainerCond, CondsOf(p));
+        });
     }
 
     /// <summary>

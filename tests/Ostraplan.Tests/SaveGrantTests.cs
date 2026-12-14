@@ -79,6 +79,57 @@ public class SaveGrantTests
         Assert.All(Items(ship), i => Assert.Contains((string)i["strID"]!, cos.Select(c => (string)c["strID"]!)));
     }
 
+    /// <summary>
+    /// Regression (#83): everything in a granted rack arrived with no tooltip until it was picked up and put down.
+    /// A save-loaded CO's conds are frozen while <c>Ship.SpawnItems</c> places it, so the game cannot add
+    /// <c>IsInContainer</c> or <c>IsSlotted</c> itself and the record has to carry them, at every depth. The baked
+    /// cargo COs also have to carry what any save CO does, which a template never needed.
+    /// </summary>
+    [Fact]
+    public void Nested_cargo_granted_into_a_save_says_where_each_item_sits()
+    {
+        var cat = new Fixtures()
+            .Floor().Wall()
+            .Container("Rack", gridW: 2, gridH: 3)
+            .Part("Bag", container: (4, 4))
+            .ItemLoot("PocketLoot", ("Pocket", 2))
+            .Part("Pocket", container: (1, 2), slotKeys: ["hipL", "hipR"])
+            .Part("Pants", defaultLoot: "PocketLoot", slotsWeHave: ["hipL", "hipR"])
+            .Part("Ammo", stackLimit: 10)
+            .Build();
+        var doc = new ShipDocument(cat);
+        for (var x = 0; x < 4; x++)
+            for (var y = 0; y < 4; y++)
+                Fixtures.Place(doc, x is 0 or 3 || y is 0 or 3 ? "Wall" : "Floor", x, y);
+        var rack = Fixtures.Place(doc, "Rack", 1, 1);
+        var cargo = CargoEdit.Add(rack.Cargo, null, (2, 3), cat.Lookup("Bag")!, 1, cat)!;
+        var bagId = Assert.Single(cargo).StrID;
+        cargo = CargoEdit.Add(cargo, bagId, (4, 4), cat.Lookup("Pants")!, 1, cat)!;
+        cargo = CargoEdit.Add(cargo, bagId, (4, 4), cat.Lookup("Ammo")!, 3, cat)!;
+        new SetCargoCommand(rack, rack.Cargo, cargo).Do(doc);
+
+        var (ship, _) = SaveGrant.BuildShip(doc, cat, NoSpecs, "H-1234", Anchor(), Opts(), epoch: 500);
+
+        var cos = Cos(ship).ToDictionary(c => (string)c["strID"]!);
+        string[] CondsOf(string def) => [.. Items(ship).Where(i => (string?)i["strName"] == def)
+            .SelectMany(i => ((JsonArray)cos[(string)i["strID"]!]["aConds"]!).Select(n => (string)n!))];
+        int CountOf(string def) => Items(ship).Count(i => (string?)i["strName"] == def);
+
+        Assert.DoesNotContain(ExportedCondOwnerSave.InContainerCond, CondsOf("Rack"));   // on the deck, in nothing
+        // the bag in the rack, the pants in the bag, and the ammo pile, head and members alike, in the bag
+        foreach (var def in new[] { "Bag", "Pants", "Ammo" })
+            Assert.Equal(CountOf(def), CondsOf(def).Count(c => c == ExportedCondOwnerSave.InContainerCond));
+        Assert.Equal(2, CondsOf("Pocket").Count(c => c == ExportedCondOwnerSave.SlottedCond));
+        Assert.DoesNotContain(ExportedCondOwnerSave.InContainerCond, CondsOf("Pocket"));
+
+        foreach (var item in Items(ship).Where(i => i["strParentID"] is not null || i["strSlotParentID"] is not null))
+        {
+            var co = cos[(string)item["strID"]!];
+            Assert.Equal(500, (double)co["fLastICOUpdate"]!);
+            Assert.Equal("H-1234", (string?)co["strRegIDLast"]);
+        }
+    }
+
     [Fact]
     public void Every_item_gets_a_condition_owner()
     {
