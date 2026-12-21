@@ -103,6 +103,24 @@ distribution's `winbind` package makes them go away.
 To launch it without typing that each time, save those two lines in a script, for example
 `~/apps/ostraplan/ostraplan.sh`, and make it executable with `chmod +x`.
 
+## If menus are black
+
+On some graphics drivers the File menu, right-click menus and other pop-ups open as solid black boxes. The
+cause is the graphics acceleration Windows apps like Ostraplan use, which Wine cannot always pass through to
+the driver. Close Ostraplan, turn acceleration off for its prefix, and start it again:
+
+```bash
+export WINEPREFIX="$HOME/.local/share/wineprefixes/ostraplan"
+wine reg add 'HKCU\Software\Microsoft\Avalon.Graphics' /v DisableHWAcceleration /t REG_DWORD /d 1 /f
+```
+
+This changes only the Ostraplan prefix, not other Wine or Proton apps. Switching Wine's renderer to GDI
+(`winetricks renderer=gdi`) does not fix it. To turn acceleration back on, run the same `export` line, then:
+
+```bash
+wine reg delete 'HKCU\Software\Microsoft\Avalon.Graphics' /v DisableHWAcceleration /f
+```
+
 ## Finding the game and your saves
 
 Ostraplan finds a Steam install of the game by itself. It looks in `~/.steam/steam`, `~/.local/share/Steam`,
@@ -138,6 +156,8 @@ Settings and the activity log are inside the prefix, at
 
 ## Known differences
 
+- On some graphics drivers menus are black until graphics acceleration is turned off. See
+  [If menus are black](#if-menus-are-black).
 - Text uses substitute fonts, because Windows' Segoe UI is not available under Wine, so it looks slightly
   different from the screenshots.
 - **Show in folder** opens Wine's own file browser rather than your desktop's.
